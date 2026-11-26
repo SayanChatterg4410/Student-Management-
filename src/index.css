@@ -1,0 +1,427 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: #000000;
+    --foreground: #f8fafc;
+    --card: #07111F;
+    --card-foreground: #f8fafc;
+    --border: rgba(255, 255, 255, 0.12);
+    --input: rgba(7, 17, 31, 0.7);
+    --ring: #0099ff;
+    --color-neutral-500: #737373;
+    --color-neutral-600: #525252;
+    --color-sky-800: #075985;
+    --color-sky-400: #38bdf8;
+  }
+
+  body {
+    background-color: #000000;
+    color: #f8fafc;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+  }
+
+  code, pre, .font-mono {
+    font-family: 'JetBrains Mono', monospace;
+  }
+}
+
+/* Cosmic custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #000000;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #0099ff;
+}
+
+/* 
+ * Cosmic Glassmorphic Design System 
+ * Modeled on the reference "Access Portal" pill button & cosmic dark atmosphere
+ */
+.cosmic-glass-pill {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cosmic-glass-pill:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: 0 6px 25px rgba(0, 153, 255, 0.2);
+}
+
+.cosmic-glass-card {
+  background: rgba(7, 17, 31, 0.65);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.6), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cosmic-glass-card:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.75), 0 0 30px rgba(0, 153, 255, 0.12), inset 0 1px 0 0 rgba(255, 255, 255, 0.15);
+}
+
+.cosmic-glass-panel {
+  background: rgba(4, 11, 22, 0.75);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.7);
+}
+
+.cosmic-input {
+  background: rgba(5, 13, 26, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(16px);
+  color: #f8fafc;
+  transition: all 0.2s ease;
+}
+
+.cosmic-input:focus {
+  border-color: #0099ff;
+  box-shadow: 0 0 20px rgba(0, 153, 255, 0.25);
+  outline: none;
+}
+
+/* Primary Electric Blue Button */
+.btn-electric {
+  background: #0099ff;
+  color: #ffffff;
+  font-weight: 600;
+  border-radius: 0.75rem;
+  box-shadow: 0 0 25px rgba(0, 153, 255, 0.35);
+  transition: all 0.2s ease;
+}
+
+.btn-electric:hover {
+  background: #0088ee;
+  box-shadow: 0 0 35px rgba(0, 153, 255, 0.55);
+}
+
+/* Academic Gold Accent Button */
+.btn-gold {
+  background: #fbbf24;
+  color: #000000;
+  font-weight: 600;
+  border-radius: 0.75rem;
+  box-shadow: 0 0 25px rgba(251, 191, 36, 0.3);
+  transition: all 0.2s ease;
+}
+
+.btn-gold:hover {
+  background: #f59e0b;
+  box-shadow: 0 0 35px rgba(251, 191, 36, 0.5);
+}
+
+/* Editorial & Cinematic Polish Tokens */
+.editorial-title {
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+}
+
+.editorial-sub {
+  letter-spacing: -0.015em;
+  line-height: 1.6;
+}
+
+.cosmic-quiet-panel {
+  background: rgba(3, 8, 19, 0.55);
+  backdrop-filter: blur(28px) saturate(130%);
+  -webkit-backdrop-filter: blur(28px) saturate(130%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cosmic-quiet-panel:hover {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.cosmic-hairline {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+}
+
+/* Ambient cosmic nebulae */
+.cosmic-nebula-blue {
+  background: radial-gradient(circle at 50% 50%, rgba(0, 153, 255, 0.08), transparent 70%);
+}
+
+.cosmic-nebula-gold {
+  background: radial-gradient(circle at 50% 50%, rgba(251, 191, 36, 0.06), transparent 70%);
+}
+
+/* Grid & dot subtle background patterns */
+.bg-cosmic-grid {
+  background-size: 48px 48px;
+  background-image: linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+                    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+}
+
+.bg-cosmic-dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* ============================================================================
+ * SEAMLESS LIGHT MODE FROSTED GLASS DESIGN SYSTEM (html.light)
+ * Mirrors the exact dark-mode glassmorphic depth, specular borders, and clarity
+ * ============================================================================ */
+html.light {
+  --background: #eef4fc;
+  --foreground: #0f172a;
+  --card: rgba(255, 255, 255, 0.72);
+  --card-foreground: #0f172a;
+  --border: rgba(15, 23, 42, 0.08);
+  --input: rgba(255, 255, 255, 0.85);
+}
+
+html.light body {
+  background-color: #eef4fc;
+  color: #0f172a;
+}
+
+html.light ::-webkit-scrollbar-track {
+  background: #e8effa;
+}
+
+html.light ::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.18);
+}
+
+html.light ::-webkit-scrollbar-thumb:hover {
+  background: #0099ff;
+}
+
+/* Always-dark cosmic views (HeroLanding, LoginView, AboutCreator, LandingIntro) */
+.cosmic-dark-surface {
+  background-color: #000000;
+  color: #f8fafc;
+}
+
+/* Glass cards, containers & quiet panels (scoped to portal & modals in Light Mode) */
+html.light .aura-portal-theme .cosmic-glass-card {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.10), inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+}
+
+html.light .aura-portal-theme .cosmic-glass-panel,
+html.light .aura-portal-theme .cosmic-quiet-panel {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 14px 36px -12px rgba(15, 23, 42, 0.12), inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+}
+
+html.light .aura-portal-theme .cosmic-glass-pill {
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  color: #0f172a;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+
+html.light .aura-portal-theme .cosmic-input {
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  color: #0f172a;
+}
+
+/* Seamless Light-Glass adaptation for Portal Cards, Toolbars, Tables & Modals */
+html.light .aura-portal-theme [class*="bg-black/20"],
+html.light .aura-portal-theme [class*="bg-black/25"],
+html.light .aura-portal-theme [class*="bg-black/30"],
+html.light .aura-portal-theme [class*="bg-black/40"],
+html.light .aura-portal-theme [class*="bg-black/50"],
+html.light .aura-portal-theme [class*="bg-white/[0.02]"],
+html.light .aura-portal-theme [class*="bg-white/[0.03]"],
+html.light .aura-portal-theme [class*="bg-white/[0.04]"],
+html.light .aura-portal-theme [class*="bg-white/[0.05]"] {
+  background-color: rgba(255, 255, 255, 0.68) !important;
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.08), inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+}
+
+html.light .aura-portal-theme [class*="bg-black/60"],
+html.light .aura-portal-theme [class*="bg-black/80"],
+html.light .aura-portal-theme [class*="bg-[#070b19]"],
+html.light .aura-portal-theme [class*="bg-[#07111F]"],
+html.light .aura-portal-theme [class*="bg-[#090d1e]"],
+html.light .aura-portal-theme [class*="bg-[#030813]"],
+html.light .aura-portal-theme [class*="bg-[#02050b]"],
+html.light .aura-portal-theme [class*="bg-[#020612]"],
+html.light .aura-portal-theme [class*="bg-[#0f0f11]"] {
+  background-color: rgba(255, 255, 255, 0.88) !important;
+  color: #0f172a;
+}
+
+html.light .aura-portal-theme .fixed.inset-0[class*="bg-black/"] {
+  background-color: rgba(15, 23, 42, 0.35) !important;
+}
+
+html.light .aura-portal-theme .bg-gradient-to-r.from-blue-400.via-sky-300.to-white {
+  background-image: linear-gradient(to right, #2563eb, #0284c7, #4338ca);
+}
+
+html.light .aura-portal-theme select option {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+/* Soft crisp borders in Light Mode */
+html.light .aura-portal-theme [class*="border-white/[0.04]"],
+html.light .aura-portal-theme [class*="border-white/[0.05]"],
+html.light .aura-portal-theme [class*="border-white/[0.06]"],
+html.light .aura-portal-theme [class*="border-white/[0.07]"],
+html.light .aura-portal-theme [class*="border-white/[0.08]"],
+html.light .aura-portal-theme [class*="border-white/[0.1]"],
+html.light .aura-portal-theme [class*="border-white/10"],
+html.light .aura-portal-theme [class*="border-white/15"],
+html.light .aura-portal-theme [class*="border-white/20"] {
+  border-color: rgba(15, 23, 42, 0.09) !important;
+}
+
+html.light .aura-portal-theme .divide-white\/\[0\.04\] > :not([hidden]) ~ :not([hidden]),
+html.light .aura-portal-theme .divide-white\/\[0\.03\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(15, 23, 42, 0.07) !important;
+}
+
+/* High-contrast slate typography in Light Mode */
+html.light .aura-portal-theme .text-white {
+  color: #0f172a;
+}
+
+/* Keep crisp white text inside solid saturated buttons & badges */
+html.light .aura-portal-theme [class*="bg-blue-600"] .text-white,
+html.light .aura-portal-theme [class*="bg-blue-600"].text-white,
+html.light .aura-portal-theme [class*="bg-blue-500"].text-white,
+html.light .aura-portal-theme [class*="bg-electric-blue"].text-white,
+html.light .aura-portal-theme [class*="bg-emerald-500"].text-white,
+html.light .aura-portal-theme [class*="bg-rose-500"].text-white,
+html.light .aura-portal-theme [class*="bg-indigo-600"].text-white,
+html.light .aura-portal-theme [class*="from-emerald-500"].text-white {
+  color: #ffffff !important;
+}
+
+html.light .aura-portal-theme .text-slate-100,
+html.light .aura-portal-theme .text-slate-200 {
+  color: #1e293b;
+}
+
+html.light .aura-portal-theme .text-slate-300 {
+  color: #334155;
+}
+
+html.light .aura-portal-theme .text-slate-400 {
+  color: #475569;
+}
+
+html.light .aura-portal-theme .text-slate-500 {
+  color: #64748b;
+}
+
+/* Crisp readable accent hues on light frosted glass */
+html.light .aura-portal-theme .text-blue-200,
+html.light .aura-portal-theme .text-blue-300,
+html.light .aura-portal-theme .text-blue-400 {
+  color: #1d4ed8;
+}
+
+html.light .aura-portal-theme .text-amber-200,
+html.light .aura-portal-theme .text-amber-200\/70,
+html.light .aura-portal-theme .text-amber-300,
+html.light .aura-portal-theme .text-amber-400,
+html.light .aura-portal-theme .text-academic-gold {
+  color: #b45309;
+}
+
+/* Prevent hover states from washing out light-glass text or surfaces */
+html.light .aura-portal-theme .hover\:text-white:hover {
+  color: #0f172a;
+}
+
+html.light .aura-portal-theme [class*="bg-blue-600"].hover\:text-white:hover,
+html.light .aura-portal-theme [class*="bg-blue-500"].hover\:text-white:hover,
+html.light .aura-portal-theme [class*="bg-rose-500"].hover\:text-white:hover {
+  color: #ffffff;
+}
+
+html.light .aura-portal-theme [class*="hover:bg-white/"]:hover {
+  background-color: rgba(15, 23, 42, 0.05) !important;
+}
+
+html.light .aura-portal-theme .hover\:text-blue-300:hover {
+  color: #1e40af;
+}
+
+html.light .aura-portal-theme .hover\:text-amber-300:hover,
+html.light .aura-portal-theme .hover\:text-amber-400:hover {
+  color: #92400e;
+}
+
+html.light .aura-portal-theme .hover\:text-emerald-400:hover {
+  color: #047857;
+}
+
+html.light .aura-portal-theme .hover\:text-rose-400:hover {
+  color: #be123c;
+}
+
+html.light .aura-portal-theme .group\/honor:hover .group-hover\/honor\:text-amber-200 {
+  color: #92400e;
+}
+
+html.light .aura-portal-theme .group\/notice:hover .group-hover\/notice\:text-blue-300 {
+  color: #1d4ed8;
+}
+
+html.light .aura-portal-theme .text-emerald-300,
+html.light .aura-portal-theme .text-emerald-400 {
+  color: #047857;
+}
+
+html.light .aura-portal-theme .text-rose-300,
+html.light .aura-portal-theme .text-rose-400 {
+  color: #be123c;
+}
+
+html.light .aura-portal-theme .text-teal-300,
+html.light .aura-portal-theme .text-teal-400 {
+  color: #0f766e;
+}
+
+html.light .aura-portal-theme .text-sky-300,
+html.light .aura-portal-theme .text-sky-400 {
+  color: #0369a1;
+}
+
+html.light .aura-portal-theme .text-indigo-300,
+html.light .aura-portal-theme .text-indigo-400 {
+  color: #4338ca;
+}
+
+html.light .aura-portal-theme .placeholder-slate-500::placeholder {
+  color: #64748b;
+}
+
