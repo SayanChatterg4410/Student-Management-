@@ -48,9 +48,7 @@ import {
   CreditCard,
   BarChart3,
   Sliders,
-  Sparkles,
   LogOut,
-  GraduationCap,
   Camera,
   KeyRound,
 } from "lucide-react";
@@ -251,9 +249,11 @@ const MainContent = () => {
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.98 }}
             transition={{ duration: 0.45, ease: [0.32, 0.72, 0, 1] }}
-            className="cosmic-dark-surface w-full min-h-screen bg-black"
+            className={`w-full min-h-screen transition-colors duration-300 ${
+              isLight ? "bg-[#eef4fc]" : "cosmic-dark-surface bg-black"
+            }`}
           >
-            <Suspense fallback={<ViewFallback isLight={false} />}>
+            <Suspense fallback={<ViewFallback isLight={isLight} />}>
               <LoginView onBack={() => setActiveView("landing")} />
             </Suspense>
           </motion.div>
@@ -286,9 +286,11 @@ const MainContent = () => {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="cosmic-dark-surface w-full min-h-screen bg-black"
+              className={`w-full min-h-screen transition-colors duration-300 ${
+                isLight ? "bg-[#eef4fc]" : "cosmic-dark-surface bg-black"
+              }`}
             >
-              <Suspense fallback={<ViewFallback isLight={false} />}>
+              <Suspense fallback={<ViewFallback isLight={isLight} />}>
                 <LoginView onBack={() => setActiveView("landing")} />
               </Suspense>
             </motion.div>
@@ -353,25 +355,36 @@ const MainContent = () => {
                       className="flex items-center gap-3 px-2 py-4 mb-6 cursor-pointer hover:opacity-90 transition group"
                     >
                       <div
-                        className={`relative flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-md shadow-sm flex-shrink-0 transition ${
+                        className={`relative flex h-8 w-8 items-center justify-center rounded-xl border flex-shrink-0 transition ${
                           isLight
-                            ? "border-slate-900/15 bg-white/80 group-hover:border-blue-500/40"
-                            : "border-white/25 bg-white/[0.04] group-hover:border-white/40"
+                            ? "border-slate-900/10 bg-slate-900 shadow-sm"
+                            : "border-white/15 bg-white shadow-md"
                         }`}
                       >
-                        <GraduationCap className={`h-4 w-4 ${isLight ? "text-blue-600" : "text-white"}`} />
+                        <svg
+                          viewBox="0 0 24 24"
+                          className="h-4 w-4"
+                          fill="none"
+                          stroke={isLight ? "#ffffff" : "#020617"}
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M12 3L4 20h3.2l1.6-3.6h6.4L16.8 20H20L12 3z" />
+                          <path d="M9.8 13.4L12 8.2l2.2 5.2" />
+                        </svg>
                       </div>
-                      <div className="flex flex-col truncate">
+                      <div className="flex flex-col leading-none truncate">
                         <span
-                          className={`font-extrabold text-sm tracking-wider uppercase flex items-center gap-1.5 truncate ${
+                          className={`text-[15px] tracking-tight truncate ${
                             isLight ? "text-slate-900" : "text-white"
                           }`}
                         >
-                          AURAACADEMY
-                          <Sparkles className="h-3 w-3 text-academic-gold inline flex-shrink-0" />
+                          <span className="font-bold">Aura</span>
+                          <span className="font-normal opacity-80">Academy</span>
                         </span>
-                        <span className={`text-[8px] font-mono tracking-[0.2em] uppercase ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                          Campus Intelligence
+                        <span className={`mt-1 text-[9px] font-medium tracking-[0.14em] uppercase ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                          Academic Portal
                         </span>
                       </div>
                     </div>

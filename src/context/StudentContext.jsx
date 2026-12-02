@@ -1,6 +1,10 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { generateTranscriptPdf, generateInvoicePdf } from "@/lib/pdfGenerator";
 import { getSafeAvatar } from "@/lib/avatar";
+import { playSound, preloadSound } from "@/components/sounds/react-bits-sound";
+import clasp from "@/components/sounds/clasp";
+import unclasp from "@/components/sounds/unclasp";
+import nib from "@/components/sounds/nib";
 
 const StudentContext = createContext();
 
@@ -139,7 +143,58 @@ export const StudentProvider = ({ children }) => {
     } catch { }
   }, [theme]);
 
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+
+  useEffect(() => {
+    if (typeof window === "undefined" || (!window.AudioContext && !window.webkitAudioContext)) {
+      return undefined;
+    }
+
+    let preloaded = false;
+    const ensurePreloaded = () => {
+      if (preloaded) return;
+      preloaded = true;
+      preloadSound(clasp);
+      preloadSound(unclasp);
+      preloadSound(nib);
+    };
+
+    const handleFirstGesture = () => {
+      ensurePreloaded();
+    };
+
+    const handleGlobalTap = (event) => {
+      ensurePreloaded();
+      if (!(event.target instanceof Element)) return;
+      const target = event.target.closest(
+        'button, a, [role="button"], [role="tab"], [role="menuitem"], select, input[type="checkbox"], input[type="radio"]'
+      );
+      if (!target) return;
+      if (target.disabled || target.getAttribute("aria-disabled") === "true") return;
+      if (target.closest('[data-theme-toggle="true"], [aria-label*="Switch to Dark Mode"], [aria-label*="Switch to Light Mode"]')) {
+        return;
+      }
+      playSound(nib, { volume: 3 }).catch((err) => console.warn("Tap sound error:", err));
+    };
+
+    window.addEventListener("pointerdown", handleFirstGesture, { capture: true, passive: true, once: true });
+    window.addEventListener("keydown", handleFirstGesture, { capture: true, passive: true, once: true });
+    document.addEventListener("click", handleGlobalTap, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", handleFirstGesture, { capture: true });
+      window.removeEventListener("keydown", handleFirstGesture, { capture: true });
+      document.removeEventListener("click", handleGlobalTap, { capture: true });
+    };
+  }, []);
+
   const toggleTheme = useCallback(() => {
+    const isSwitchingToLight = themeRef.current === "dark";
+    if (typeof window !== "undefined" && (window.AudioContext || window.webkitAudioContext)) {
+      playSound(isSwitchingToLight ? clasp : unclasp, { volume: 3 }).catch((err) =>
+        console.warn("Theme sound error:", err)
+      );
+    }
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));
   }, []);
 

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useStudentSystem } from "@/context/StudentContext";
 import { InteractiveBarChart } from "@/components/ui/InteractiveCharts";
 import { FOCUS_RING } from "@/components/ui/modalTokens";
@@ -18,7 +18,10 @@ import {
   CheckCircle2,
   TrendingUp,
   QrCode,
-  IdCard
+  IdCard,
+  Activity,
+  FilePlus2,
+  Receipt
 } from "lucide-react";
 
 export const DashboardView = () => {
@@ -27,6 +30,7 @@ export const DashboardView = () => {
     stats,
     courses,
     notices,
+    invoices,
     totalStudents,
     avgGpa,
     avgAttendance,
@@ -37,6 +41,7 @@ export const DashboardView = () => {
     exportStudentsToCSV,
     deleteNotice,
     requestConfirm,
+    authToken,
     isAdmin,
     isTeacher,
     isStudent,
@@ -44,352 +49,264 @@ export const DashboardView = () => {
     isLight
   } = useStudentSystem();
 
-  // Active student profile when student role is logged in
   const scholar = currentScholar || null;
+  const [recentLogs, setRecentLogs] = useState([]);
+  const [logsLoading, setLogsLoading] = useState(false);
 
-  // Top honor students (use server /api/stats slice before full roster is lazily fetched)
-  const honorStudents = students.length > 0
-    ? [...students].sort((a, b) => b.gpa - a.gpa).slice(0, 5)
-    : (stats?.honorStudents || []).map((s) => ({
-        ...s,
-        avatar: s.avatar || s.image,
-        year: s.year || (s.designation?.split("•")[1]?.trim() || "Scholar")
-      }));
+  // Fetch latest 5 audit log events for Admin activity feed
+  useEffect(() => {
+    if (!isAdmin || !authToken || typeof fetch !== "function") return undefined;
+    let ignore = false;
+    setLogsLoading(true);
+    fetch("/api/audit-logs?limit=5", {
+      headers: { Authorization: `Bearer ${authToken}` }
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!ignore && data?.logs) {
+          setRecentLogs(data.logs.slice(0, 5));
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!ignore) setLogsLoading(false);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [isAdmin, authToken]);
 
-  // GPA Distribution calculation for analytics chart (falls back to SQL counts from /api/stats)
-  const serverBuckets = stats?.gpaBuckets || [];
-  const serverCountByLabel = (label) => serverBuckets.find((b) => b.label === label)?.count || 0;
+  // Shared design tokens matching AuraAcademy Light & Dark modes
+  const cardSurface = isLight
+    ? "bg-white/85 border-slate-200/90 shadow-sm"
+    : "bg-[#060b16]/75 border-white/[0.08]";
+  const innerRowSurface = isLight
+    ? "bg-slate-50/80 hover:bg-slate-100/80 border-slate-200/70"
+    : "bg-white/[0.025] hover:bg-white/[0.05] border-white/[0.06]";
+  const headingText = isLight ? "text-slate-900" : "text-white";
+  const mutedText = isLight ? "text-slate-500" : "text-slate-400";
+  const dividerClass = isLight ? "border-slate-200/80" : "border-white/[0.07]";
+  const secondaryBtnClass = isLight
+    ? "bg-white hover:bg-slate-50 border-slate-200 text-slate-700 hover:text-slate-900 shadow-xs"
+    : "bg-white/[0.04] hover:bg-white/[0.09] border-white/[0.1] text-slate-200 hover:text-white";
 
-  const gpaBuckets = [
-    {
-      label: "Dean's List (3.8 - 4.0)",
-      shortLabel: "3.8 – 4.0",
-      sub: "Highest Honors Tier",
-      count: students.length > 0 ? students.filter((s) => s.gpa >= 3.8).length : serverCountByLabel("3.8 - 4.0"),
-      color: "from-amber-400 to-amber-500",
-      hex: "#fbbf24",
-      hexEnd: "#d97706",
-      accent: "text-amber-300"
-    },
-    {
-      label: "Institutional Honors (3.5 - 3.7)",
-      shortLabel: "3.5 – 3.7",
-      sub: "Distinction Cohort",
-      count: students.length > 0 ? students.filter((s) => s.gpa >= 3.5 && s.gpa < 3.8).length : serverCountByLabel("3.5 - 3.7"),
-      color: "from-blue-400 to-blue-600",
-      hex: "#38bdf8",
-      hexEnd: "#2563eb",
-      accent: "text-blue-300"
-    },
-    {
-      label: "Proficient Standing (3.0 - 3.4)",
-      shortLabel: "3.0 – 3.4",
-      sub: "Core Standard Cohort",
-      count: students.length > 0 ? students.filter((s) => s.gpa >= 3.0 && s.gpa < 3.5).length : serverCountByLabel("3.0 - 3.4"),
-      color: "from-blue-600 to-indigo-600",
-      hex: "#818cf8",
-      hexEnd: "#4338ca",
-      accent: "text-indigo-300"
-    },
-    {
-      label: "Academic Review (< 3.0)",
-      shortLabel: "< 3.0",
-      sub: "Advising Support Track",
-      count: students.length > 0 ? students.filter((s) => s.gpa < 3.0).length : serverCountByLabel("< 3.0"),
-      color: "from-rose-500 to-rose-700",
-      hex: "#fb7185",
-      hexEnd: "#be123c",
-      accent: "text-rose-400"
+  // GPA distribution buckets (real roster or /api/stats SQL aggregate)
+  const gpaBuckets = useMemo(() => {
+    const serverBuckets = stats?.gpaBuckets || [];
+    const serverCountByLabel = (label) => serverBuckets.find((b) => b.label === label)?.count || 0;
+
+    return [
+      {
+        label: "Dean's List (3.8 - 4.0)",
+        shortLabel: "3.8–4.0",
+        sub: "Highest Honors",
+        count: students.length > 0 ? students.filter((s) => s.gpa >= 3.8).length : serverCountByLabel("3.8 - 4.0"),
+        hex: "#f59e0b",
+        hexEnd: "#d97706"
+      },
+      {
+        label: "Honors (3.5 - 3.7)",
+        shortLabel: "3.5–3.7",
+        sub: "Distinction",
+        count:
+          students.length > 0
+            ? students.filter((s) => s.gpa >= 3.5 && s.gpa < 3.8).length
+            : serverCountByLabel("3.5 - 3.7"),
+        hex: "#38bdf8",
+        hexEnd: "#2563eb"
+      },
+      {
+        label: "Proficient (3.0 - 3.4)",
+        shortLabel: "3.0–3.4",
+        sub: "Good Standing",
+        count:
+          students.length > 0
+            ? students.filter((s) => s.gpa >= 3.0 && s.gpa < 3.5).length
+            : serverCountByLabel("3.0 - 3.4"),
+        hex: "#818cf8",
+        hexEnd: "#4f46e5"
+      },
+      {
+        label: "Academic Review (< 3.0)",
+        shortLabel: "< 3.0",
+        sub: "Needs Support",
+        count: students.length > 0 ? students.filter((s) => s.gpa < 3.0).length : serverCountByLabel("< 3.0"),
+        hex: "#fb7185",
+        hexEnd: "#e11d48"
+      }
+    ];
+  }, [students, stats]);
+
+  const deansListCount = gpaBuckets[0]?.count || 0;
+
+  // Real financial summary computed from invoices
+  const invoiceSummary = useMemo(() => {
+    let collected = 0;
+    let pending = 0;
+    let pendingCount = 0;
+    let overdueCount = 0;
+    for (const inv of invoices) {
+      const amount = Number(inv.amount || 0);
+      if (inv.status === "Paid") {
+        collected += amount;
+      } else {
+        pending += amount;
+        pendingCount += 1;
+        if (inv.status === "Overdue") overdueCount += 1;
+      }
     }
-  ];
+    return { collected, pending, pendingCount, overdueCount };
+  }, [invoices]);
 
-  return (
-    <div className="relative space-y-12 pb-24 max-w-7xl mx-auto">
-      {/* 1. Cinematic Hero Atmosphere & Editorial Statement */}
-      <div className="relative pt-6 sm:pt-10">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8">
-          <div className="space-y-4 max-w-3xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] backdrop-blur-md">
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse shadow-[0_0_8px_rgba(251,191,36,0.8)]" />
-              <span className="text-[11px] font-mono tracking-widest text-slate-300 uppercase">
-                AuraAcademy Operational Telemetry • 2026
-              </span>
-            </div>
+  // Real at-risk scholars preview (when roster is loaded)
+  const atRiskScholars = useMemo(
+    () =>
+      students
+        .filter((s) => s.status === "At Risk" || Number(s.attendance) < 75 || (Number(s.gpa) > 0 && Number(s.gpa) < 2.5))
+        .slice(0, 3),
+    [students]
+  );
 
-            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-semibold text-white tracking-tight leading-[1.08] font-sans">
-              Campus Intelligence at{" "}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-sky-300 to-white">
-                Infinite Scale.
-              </span>
+  // Top honor scholars fallback for Faculty activity column
+  const honorStudents = useMemo(() => {
+    if (students.length > 0) {
+      return [...students].sort((a, b) => Number(b.gpa || 0) - Number(a.gpa || 0)).slice(0, 4);
+    }
+    return (stats?.honorStudents || []).slice(0, 4).map((s) => ({
+      ...s,
+      avatar: s.avatar || s.image
+    }));
+  }, [students, stats]);
+
+  const latestNotices = notices.slice(0, 3);
+
+  // ── STUDENT PORTAL DASHBOARD ────────────────────────────────────────────────
+  if (isStudent) {
+    return (
+      <div className="space-y-6 pb-16 max-w-7xl mx-auto">
+        {/* Clean Student Header */}
+        <div className={`pt-2 pb-5 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${dividerClass}`}>
+          <div>
+            <h1 className={`text-2xl sm:text-3xl font-bold tracking-tight ${headingText}`}>
+              Welcome back, {scholar?.name?.split(" ")[0] || "Scholar"}
             </h1>
-
-            <p className="text-base sm:text-lg text-slate-400 font-light max-w-2xl leading-relaxed">
-              {isStudent
-                ? "Your personal academic portal tracking active evaluations, timetable schedules, biometric badge sync, and Bursary clearances."
-                : "Institutional governance orchestrating scholar directories, real-time transcripts, biometrics, and fiscal bursary clearances."}
+            <p className={`text-sm mt-1 ${mutedText}`}>
+              {scholar?.department || "Academic Studies"} • {scholar?.semester || "Current Term"}
             </p>
           </div>
-
-          {/* Reference-styled Action Capsule Pills */}
-          <div className="flex flex-wrap items-center gap-3">
-            {isAdmin && (
-              <>
-                <button
-                  onClick={exportStudentsToCSV}
-                  disabled={students.length === 0}
-                  className={`px-5 py-2.5 rounded-full bg-white/[0.04] hover:bg-white/[0.08] disabled:opacity-30 border border-white/[0.08] text-slate-300 hover:text-white text-xs font-medium tracking-wide transition-all backdrop-blur-md cursor-pointer flex items-center gap-2 ${FOCUS_RING}`}
-                >
-                  <Download className="h-3.5 w-3.5 text-slate-400" />
-                  <span>Export CSV</span>
-                </button>
-
-                <button
-                  onClick={() => openStudentModal("create")}
-                  className={`px-6 py-2.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium tracking-wide shadow-[0_0_25px_rgba(37,99,235,0.4)] transition-all flex items-center gap-2 active:scale-95 cursor-pointer ${FOCUS_RING}`}
-                >
-                  <Plus className="h-4 w-4 stroke-[2.5]" />
-                  <span>Enroll Scholar</span>
-                </button>
-              </>
-            )}
-
-            {isTeacher && (
-              <>
-                <button
-                  onClick={exportStudentsToCSV}
-                  disabled={students.length === 0}
-                  className={`px-5 py-2.5 rounded-full bg-white/[0.04] hover:bg-white/[0.08] disabled:opacity-30 border border-white/[0.08] text-slate-300 hover:text-white text-xs font-medium tracking-wide transition-all backdrop-blur-md cursor-pointer flex items-center gap-2 ${FOCUS_RING}`}
-                >
-                  <Download className="h-3.5 w-3.5 text-slate-400" />
-                  <span>Export Class Roster</span>
-                </button>
-
-                <button
-                  onClick={() => setActiveView("attendance")}
-                  className={`px-6 py-2.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium tracking-wide shadow-[0_0_25px_rgba(37,99,235,0.4)] transition-all flex items-center gap-2 active:scale-95 cursor-pointer ${FOCUS_RING}`}
-                >
-                  <CalendarCheck className="h-4 w-4 stroke-[2.5]" />
-                  <span>Roll Call</span>
-                </button>
-              </>
-            )}
-
-            {isStudent && (
-              <>
-                <button
-                  onClick={() => setActiveView("gradebook")}
-                  className={`px-5 py-2.5 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-slate-300 hover:text-white text-xs font-medium tracking-wide transition-all backdrop-blur-md cursor-pointer flex items-center gap-2 ${FOCUS_RING}`}
-                >
-                  <GraduationCap className="h-3.5 w-3.5 text-blue-400" />
-                  <span>My Transcript</span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    if (scholar) openStudentModal("id_badge", scholar);
-                  }}
-                  className={`px-6 py-2.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium tracking-wide shadow-[0_0_25px_rgba(37,99,235,0.4)] transition-all flex items-center gap-2 active:scale-95 cursor-pointer ${FOCUS_RING}`}
-                >
-                  <IdCard className="h-4 w-4 stroke-[2.5]" />
-                  <span>My Smart ID Pass</span>
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Quick Route Nav Pills */}
-        <div className="mt-8 flex flex-wrap items-center gap-2 pt-6 border-t border-white/[0.05]">
-          <span className="text-[11px] font-mono uppercase text-slate-500 tracking-wider mr-2">
-            Direct Access:
-          </span>
-          {(isStudent
-            ? [
-                { label: "My Transcript", view: "gradebook", icon: GraduationCap },
-                { label: "My Attendance", view: "attendance", icon: CalendarCheck },
-                { label: "Curriculum Catalog", view: "courses", icon: BookOpen },
-                { label: "Bursary Clearance", view: "finance", icon: CreditCard }
-              ]
-            : [
-                { label: "Directory", view: "students", icon: Users },
-                { label: "Gradebook", view: "gradebook", icon: GraduationCap },
-                { label: "Attendance", view: "attendance", icon: CalendarCheck },
-                { label: "Courses", view: "courses", icon: BookOpen },
-                { label: "Bursary", view: "finance", icon: CreditCard }
-              ]
-          ).map((item) => (
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
-              key={item.view}
-              onClick={() => setActiveView(item.view)}
-              className={`px-3.5 py-1.5 rounded-full bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.05] hover:border-white/[0.15] text-slate-300 hover:text-white text-xs font-light tracking-wide transition-all flex items-center gap-1.5 cursor-pointer ${FOCUS_RING}`}
+              type="button"
+              onClick={() => setActiveView("gradebook")}
+              className={`px-4 py-2 rounded-xl border text-xs font-semibold transition flex items-center gap-2 cursor-pointer ${FOCUS_RING} ${secondaryBtnClass}`}
             >
-              <item.icon className="h-3 w-3 text-slate-400" />
-              <span>{item.label}</span>
+              <GraduationCap className="h-3.5 w-3.5 text-blue-500" />
+              <span>My Transcript</span>
             </button>
-          ))}
-        </div>
-      </div>
-
-      {/* 2. Floating Asymmetric Telemetry Strip */}
-      <div className="relative py-8 px-6 sm:px-10 rounded-3xl bg-black/20 border border-white/[0.06] backdrop-blur-xl">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-12">
-          {/* Telemetry 1: GPA */}
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2 text-slate-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-              <span className="text-[11px] font-mono uppercase tracking-wider">
-                {isStudent ? "My Cumulative GPA" : "Institutional GPA"}
-              </span>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-4xl sm:text-5xl lg:text-6xl font-semibold text-white tracking-tight font-mono">
-                {isStudent
-                  ? scholar?.gpa != null
-                    ? Number(scholar.gpa).toFixed(2)
-                    : "0.00"
-                  : avgGpa}
-              </span>
-              <span className="text-xs text-slate-500 font-mono">/ 4.00</span>
-            </div>
-            <p className="text-xs text-slate-400 font-light">
-              {isStudent ? (
-                Number(scholar?.gpa || 0) >= 3.8 ? (
-                  <span className="text-amber-300 font-medium">Dean's Honor Standing</span>
-                ) : Number(scholar?.gpa || 0) >= 3.0 ? (
-                  <span className="text-blue-300 font-medium">Good Academic Standing</span>
-                ) : (
-                  <span className="text-slate-400 font-medium">Standard Standing</span>
-                )
-              ) : (
-                <>
-                  <span className="text-amber-300 font-medium">Top 5%</span> national ranking curve
-                </>
-              )}
-            </p>
-          </div>
-
-          {/* Telemetry 2: Active Scholars / Student Faculty */}
-          <div className="space-y-1.5 sm:border-l border-white/[0.06] sm:pl-8 lg:pl-10">
-            <div className="flex items-center gap-2 text-slate-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-blue-400" />
-              <span className="text-[11px] font-mono uppercase tracking-wider">
-                {isStudent ? "Academic Faculty" : "Active Enrollment"}
-              </span>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl sm:text-3xl lg:text-4xl font-semibold text-white tracking-tight truncate">
-                {isStudent ? (scholar?.department || "General Studies") : totalStudents}
-              </span>
-              {!isStudent && <span className="text-xs text-blue-400 font-mono">Scholars</span>}
-            </div>
-            <p className="text-xs text-slate-400 font-light">
-              {isStudent ? `${scholar?.year || "1st Year"} • ${scholar?.semester || "Semester 1"}` : "Across 6 academic faculties"}
-            </p>
-          </div>
-
-          {/* Telemetry 3: Attendance Health */}
-          <div className="space-y-1.5 border-t sm:border-t-0 lg:border-l border-white/[0.06] pt-6 sm:pt-0 lg:pl-10">
-            <div className="flex items-center gap-2 text-slate-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              <span className="text-[11px] font-mono uppercase tracking-wider">
-                {isStudent ? "My Attendance Rate" : "Attendance Rate"}
-              </span>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-4xl sm:text-5xl lg:text-6xl font-semibold text-white tracking-tight font-mono">
-                {isStudent
-                  ? scholar?.attendance != null
-                    ? `${Math.round(scholar.attendance)}%`
-                    : "100%"
-                  : `${avgAttendance}%`}
-              </span>
-            </div>
-            <p className="text-xs text-slate-400 font-light">
-              {isStudent ? "Biometric roll-call compliant" : "Biometric check-in compliance"}
-            </p>
-          </div>
-
-          {/* Telemetry 4: Bursary Clearance */}
-          <div className="space-y-1.5 border-t sm:border-t-0 border-l-0 sm:border-l border-white/[0.06] pt-6 sm:pt-0 sm:pl-8 lg:pl-10">
-            <div className="flex items-center gap-2 text-slate-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-teal-400" />
-              <span className="text-[11px] font-mono uppercase tracking-wider">
-                {isStudent ? "Bursary Clearance" : "Bursary Clearance"}
-              </span>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <span className={`text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight font-mono ${
-                isStudent
-                  ? scholar?.tuitionStatus === "Paid"
-                    ? "text-emerald-400"
-                    : "text-amber-400"
-                  : "text-emerald-400"
-              }`}>
-                {isStudent ? (scholar?.tuitionStatus || "Pending") : `${paidTuitionPercent}%`}
-              </span>
-            </div>
-            <p className="text-xs text-slate-400 font-light">
-              {isStudent
-                ? scholar?.tuitionStatus === "Paid"
-                  ? "Semester tuition settled"
-                  : "Tuition settlement pending"
-                : "Tuition settlements logged"}
-            </p>
+            <button
+              type="button"
+              onClick={() => {
+                if (scholar) openStudentModal("id_badge", scholar);
+              }}
+              className={`px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-sm transition flex items-center gap-2 cursor-pointer ${FOCUS_RING}`}
+            >
+              <IdCard className="h-3.5 w-3.5" />
+              <span>Smart ID Pass</span>
+            </button>
           </div>
         </div>
-      </div>
 
-      {/* 3. Asymmetric Section: Student Personal Coursework vs Faculty Performance Matrix */}
-      {isStudent ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left: My Enrolled Coursework & Evaluations (8 Cols) */}
-          <div className="lg:col-span-7 xl:col-span-8 rounded-3xl bg-black/25 border border-white/[0.06] p-6 sm:p-9 backdrop-blur-xl">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-white/[0.06]">
-              <div className="flex items-center gap-3">
-                <BookOpen className="h-4 w-4 text-blue-400" />
-                <div>
-                  <h2 className="text-lg font-semibold text-white tracking-tight">
-                    My Active Coursework & Evaluations
-                  </h2>
-                  <p className="text-xs text-slate-400 font-light mt-0.5">
-                    Official continuous assessments and letter grades for current term
-                  </p>
-                </div>
+        {/* 4 Personal KPIs */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className={`p-5 rounded-2xl border backdrop-blur-xl ${cardSurface}`}>
+            <span className={`text-xs font-medium ${mutedText}`}>Cumulative GPA</span>
+            <div className="mt-2 flex items-baseline gap-1.5">
+              <span className={`text-2xl sm:text-3xl font-bold font-mono ${headingText}`}>
+                {scholar?.gpa != null ? Number(scholar.gpa).toFixed(2) : "0.00"}
+              </span>
+              <span className={`text-xs font-mono ${mutedText}`}>/ 4.00</span>
+            </div>
+          </div>
+
+          <div className={`p-5 rounded-2xl border backdrop-blur-xl ${cardSurface}`}>
+            <span className={`text-xs font-medium ${mutedText}`}>Attendance Rate</span>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className={`text-2xl sm:text-3xl font-bold font-mono ${headingText}`}>
+                {scholar?.attendance != null ? `${Math.round(scholar.attendance)}%` : "100%"}
+              </span>
+            </div>
+          </div>
+
+          <div className={`p-5 rounded-2xl border backdrop-blur-xl ${cardSurface}`}>
+            <span className={`text-xs font-medium ${mutedText}`}>Active Courses</span>
+            <div className="mt-2">
+              <span className={`text-2xl sm:text-3xl font-bold font-mono ${headingText}`}>
+                {courses.length}
+              </span>
+            </div>
+          </div>
+
+          <div className={`p-5 rounded-2xl border backdrop-blur-xl ${cardSurface}`}>
+            <span className={`text-xs font-medium ${mutedText}`}>Tuition Status</span>
+            <div className="mt-2">
+              <span
+                className={`text-xl sm:text-2xl font-bold font-mono ${
+                  scholar?.tuitionStatus === "Paid"
+                    ? isLight ? "text-emerald-600" : "text-emerald-400"
+                    : isLight ? "text-amber-600" : "text-amber-400"
+                }`}
+              >
+                {scholar?.tuitionStatus || "Pending"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Coursework + ID Card */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className={`lg:col-span-7 xl:col-span-8 rounded-2xl border p-6 backdrop-blur-xl ${cardSurface}`}>
+            <div className={`flex items-center justify-between pb-4 border-b ${dividerClass}`}>
+              <div className="flex items-center gap-2">
+                <BookOpen className="h-4 w-4 text-blue-500" />
+                <h2 className={`text-base font-semibold ${headingText}`}>My Coursework &amp; Evaluations</h2>
               </div>
               <button
+                type="button"
                 onClick={() => setActiveView("gradebook")}
-                className={`text-xs text-blue-400 hover:text-blue-300 font-medium flex items-center gap-1 px-2 py-1 rounded-lg transition cursor-pointer ${FOCUS_RING}`}
+                className={`text-xs font-medium text-blue-500 hover:text-blue-400 flex items-center gap-1 cursor-pointer rounded px-1.5 py-0.5 ${FOCUS_RING}`}
               >
                 <span>Full Transcript</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
 
-            <div className="mt-6 space-y-3">
+            <div className="mt-4 space-y-2.5">
               {(scholar?.grades || []).length === 0 ? (
-                <div className="py-12 text-center text-slate-400">
-                  <Award className="h-8 w-8 text-slate-600 mx-auto mb-2" />
-                  <p className="text-sm text-slate-300">Continuous assessments pending evaluation</p>
-                  <p className="text-xs text-slate-500 mt-1">Course modules are active in institutional database.</p>
+                <div className={`py-10 text-center ${mutedText}`}>
+                  <Award className="h-7 w-7 mx-auto mb-2 opacity-50" />
+                  <p className="text-sm">No evaluations posted yet for this term.</p>
                 </div>
               ) : (
                 scholar.grades.map((grade) => (
                   <div
                     key={grade.id || grade.code}
-                    className="p-4 rounded-2xl bg-white/[0.02] hover:bg-white/[0.04] border border-white/[0.05] transition flex items-center justify-between gap-4"
+                    className={`p-3.5 rounded-xl border transition flex items-center justify-between gap-4 ${innerRowSurface}`}
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-semibold text-blue-400">{grade.code}</span>
-                        <span className="text-xs text-slate-400">•</span>
-                        <span className="text-xs text-slate-200 font-medium truncate">{grade.title}</span>
+                        <span className="font-mono text-xs font-semibold text-blue-500">{grade.code}</span>
+                        <span className={`text-xs font-medium truncate ${headingText}`}>{grade.title}</span>
                       </div>
-                      <p className="text-[11px] text-slate-500 font-mono mt-1">Continuous Term Assessment</p>
                     </div>
-
-                    <div className="flex items-center gap-3 flex-shrink-0">
-                      <span className="text-xs font-mono font-bold text-white">{grade.score}%</span>
-                      <span className="font-mono text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-300 border border-blue-500/20">
+                    <div className="flex items-center gap-2.5 flex-shrink-0">
+                      <span className={`text-xs font-mono font-bold ${headingText}`}>{grade.score}%</span>
+                      <span
+                        className={`font-mono text-xs font-semibold px-2 py-0.5 rounded-md border ${
+                          isLight
+                            ? "bg-blue-50 text-blue-700 border-blue-200"
+                            : "bg-blue-500/10 text-blue-300 border-blue-500/20"
+                        }`}
+                      >
                         {grade.grade}
                       </span>
                     </div>
@@ -399,78 +316,263 @@ export const DashboardView = () => {
             </div>
           </div>
 
-          {/* Right: My Official Smart ID Pass (4 Cols) */}
-          <div className="lg:col-span-5 xl:col-span-4 rounded-3xl bg-black/25 border border-white/[0.06] p-6 sm:p-8 backdrop-blur-xl flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between pb-4 border-b border-white/[0.06] mb-5">
-                <div className="flex items-center gap-2">
-                  <IdCard className="h-4 w-4 text-emerald-400" />
-                  <h3 className="text-base font-semibold text-white tracking-tight">
-                    My Smart ID Pass
-                  </h3>
-                </div>
-                <span className="text-[10px] text-emerald-300 font-mono uppercase bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20 font-semibold">
-                  NFC Active
-                </span>
-              </div>
+          <div className={`lg:col-span-5 xl:col-span-4 rounded-2xl border p-6 backdrop-blur-xl ${cardSurface}`}>
+            <div className={`flex items-center justify-between pb-4 border-b mb-4 ${dividerClass}`}>
+              <h3 className={`text-base font-semibold ${headingText}`}>Smart ID Pass</h3>
+              <span
+                className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full border font-semibold ${
+                  isLight
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                    : "bg-emerald-500/10 text-emerald-300 border-emerald-500/20"
+                }`}
+              >
+                Active
+              </span>
+            </div>
 
-              <div className="p-4 rounded-2xl bg-gradient-to-b from-white/[0.04] to-transparent border border-white/[0.08] space-y-4">
-                <div className="flex items-center gap-3.5">
-                  <img
-                    src={scholar?.avatar}
-                    alt={scholar?.name}
-                    className="h-14 w-14 rounded-2xl object-cover border border-white/20 shadow-md"
-                  />
-                  <div>
-                    <h4 className="text-sm font-semibold text-white">{scholar?.name}</h4>
-                    <p className="text-[11px] font-mono text-blue-400">{scholar?.id}</p>
-                    <p className="text-xs text-slate-400 font-light mt-0.5">{scholar?.department}</p>
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between text-xs font-mono text-slate-400">
-                  <span>Semester: {scholar?.semester || "Semester 1"}</span>
-                  <span className="text-amber-300 font-semibold">
-                    GPA {scholar?.gpa != null ? Number(scholar.gpa).toFixed(2) : "0.00"}
-                  </span>
-                </div>
+            <div className="flex items-center gap-3.5 mb-5">
+              <img
+                src={scholar?.avatar}
+                alt={scholar?.name}
+                className={`h-14 w-14 rounded-2xl object-cover border ${isLight ? "border-slate-200" : "border-white/15"}`}
+              />
+              <div className="min-w-0">
+                <h4 className={`text-sm font-semibold truncate ${headingText}`}>{scholar?.name}</h4>
+                <p className="text-xs font-mono text-blue-500">{scholar?.id}</p>
+                <p className={`text-xs truncate ${mutedText}`}>{scholar?.department}</p>
               </div>
             </div>
 
             <button
+              type="button"
               onClick={() => openStudentModal("id_badge", scholar)}
-              className={`mt-6 w-full py-2.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium tracking-wide shadow-[0_0_20px_rgba(37,99,235,0.4)] transition flex items-center justify-center gap-2 cursor-pointer ${FOCUS_RING}`}
+              className={`w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition flex items-center justify-center gap-2 cursor-pointer ${FOCUS_RING}`}
             >
               <QrCode className="h-3.5 w-3.5" />
-              <span>Launch Smart ID Pass</span>
+              <span>Open Digital ID</span>
             </button>
           </div>
         </div>
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left (8 Cols): Academic Performance Matrix */}
-          <div className="lg:col-span-7 xl:col-span-8 rounded-3xl bg-black/25 border border-white/[0.06] p-6 sm:p-9 backdrop-blur-xl">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-white/[0.06]">
+
+        {/* Notices */}
+        {latestNotices.length > 0 && (
+          <div className={`rounded-2xl border p-6 backdrop-blur-xl ${cardSurface}`}>
+            <h3 className={`text-base font-semibold mb-4 ${headingText}`}>Latest Campus Notices</h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {latestNotices.map((notice) => (
+                <div key={notice.id} className={`p-4 rounded-xl border ${innerRowSurface}`}>
+                  <span className={`text-[10px] font-mono uppercase ${mutedText}`}>
+                    {notice.priority || "Normal"} • {notice.date || "Today"}
+                  </span>
+                  <h4 className={`text-sm font-semibold mt-1.5 ${headingText}`}>{notice.title}</h4>
+                  <p className={`text-xs mt-1 line-clamp-2 ${mutedText}`}>{notice.content}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ── ADMIN & FACULTY OPERATIONAL DASHBOARD ───────────────────────────────────
+  return (
+    <div className="space-y-6 pb-16 max-w-7xl mx-auto">
+      {/* 1. Compact Header & Quick Actions */}
+      <div className={`pt-2 pb-5 border-b flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${dividerClass}`}>
+        <div>
+          <h1 className={`text-2xl sm:text-3xl font-bold tracking-tight ${headingText}`}>
+            {isAdmin ? "Admin Overview" : "Faculty Overview"}
+          </h1>
+          <p className={`text-sm mt-1 ${mutedText}`}>
+            {totalStudents} active scholars across {courses.length} active courses
+          </p>
+        </div>
+
+        {/* Quick Administrative Actions */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {isAdmin && (
+            <>
+              <button
+                type="button"
+                onClick={() => openStudentModal("create")}
+                className={`px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5 cursor-pointer ${FOCUS_RING}`}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Enroll Scholar</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openStudentModal("add_notice")}
+                className={`px-3.5 py-2 rounded-xl border text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${FOCUS_RING} ${secondaryBtnClass}`}
+              >
+                <FilePlus2 className="h-3.5 w-3.5 text-blue-500" />
+                <span>Publish Notice</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openStudentModal("add_invoice")}
+                className={`px-3.5 py-2 rounded-xl border text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${FOCUS_RING} ${secondaryBtnClass}`}
+              >
+                <Receipt className="h-3.5 w-3.5 text-emerald-500" />
+                <span>Issue Invoice</span>
+              </button>
+              <button
+                type="button"
+                onClick={exportStudentsToCSV}
+                disabled={students.length === 0}
+                className={`px-3.5 py-2 rounded-xl border text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-40 ${FOCUS_RING} ${secondaryBtnClass}`}
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Export CSV</span>
+              </button>
+            </>
+          )}
+
+          {isTeacher && (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveView("attendance")}
+                className={`px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5 cursor-pointer ${FOCUS_RING}`}
+              >
+                <CalendarCheck className="h-3.5 w-3.5" />
+                <span>Take Roll Call</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openStudentModal("add_notice")}
+                className={`px-3.5 py-2 rounded-xl border text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${FOCUS_RING} ${secondaryBtnClass}`}
+              >
+                <FilePlus2 className="h-3.5 w-3.5 text-blue-500" />
+                <span>Publish Notice</span>
+              </button>
+              <button
+                type="button"
+                onClick={exportStudentsToCSV}
+                disabled={students.length === 0}
+                className={`px-3.5 py-2 rounded-xl border text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-40 ${FOCUS_RING} ${secondaryBtnClass}`}
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Export Roster</span>
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* 2. Key Statistics (4 High-Signal KPI Cards) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* KPI 1: Enrollment */}
+        <button
+          type="button"
+          onClick={() => setActiveView("students")}
+          className={`text-left p-5 rounded-2xl border backdrop-blur-xl transition hover:border-blue-500/40 cursor-pointer ${FOCUS_RING} ${cardSurface}`}
+        >
+          <div className="flex items-center justify-between">
+            <span className={`text-xs font-medium ${mutedText}`}>Active Scholars</span>
+            <Users className="h-4 w-4 text-blue-500" />
+          </div>
+          <div className={`mt-2.5 text-3xl font-bold tracking-tight font-mono ${headingText}`}>
+            {totalStudents}
+          </div>
+          <p className={`mt-1.5 text-xs ${mutedText}`}>
+            {courses.length} active courses offered
+          </p>
+        </button>
+
+        {/* KPI 2: Institutional GPA */}
+        <button
+          type="button"
+          onClick={() => setActiveView("gradebook")}
+          className={`text-left p-5 rounded-2xl border backdrop-blur-xl transition hover:border-amber-500/40 cursor-pointer ${FOCUS_RING} ${cardSurface}`}
+        >
+          <div className="flex items-center justify-between">
+            <span className={`text-xs font-medium ${mutedText}`}>Average GPA</span>
+            <GraduationCap className="h-4 w-4 text-amber-500" />
+          </div>
+          <div className="mt-2.5 flex items-baseline gap-1.5">
+            <span className={`text-3xl font-bold tracking-tight font-mono ${headingText}`}>
+              {avgGpa}
+            </span>
+            <span className={`text-xs font-mono ${mutedText}`}>/ 4.00</span>
+          </div>
+          <p className={`mt-1.5 text-xs ${mutedText}`}>
+            {deansListCount} on Dean&apos;s List (≥ 3.8)
+          </p>
+        </button>
+
+        {/* KPI 3: Attendance */}
+        <button
+          type="button"
+          onClick={() => setActiveView("attendance")}
+          className={`text-left p-5 rounded-2xl border backdrop-blur-xl transition hover:border-emerald-500/40 cursor-pointer ${FOCUS_RING} ${cardSurface}`}
+        >
+          <div className="flex items-center justify-between">
+            <span className={`text-xs font-medium ${mutedText}`}>Attendance Rate</span>
+            <CalendarCheck className="h-4 w-4 text-emerald-500" />
+          </div>
+          <div className={`mt-2.5 text-3xl font-bold tracking-tight font-mono ${headingText}`}>
+            {avgAttendance}%
+          </div>
+          <p
+            className={`mt-1.5 text-xs font-medium ${
+              atRiskCount > 0
+                ? isLight ? "text-rose-600" : "text-rose-400"
+                : isLight ? "text-emerald-600" : "text-emerald-400"
+            }`}
+          >
+            {atRiskCount > 0 ? `${atRiskCount} scholars flagged for review` : "All scholars compliant"}
+          </p>
+        </button>
+
+        {/* KPI 4: Tuition Collection */}
+        <button
+          type="button"
+          onClick={() => setActiveView("finance")}
+          className={`text-left p-5 rounded-2xl border backdrop-blur-xl transition hover:border-teal-500/40 cursor-pointer ${FOCUS_RING} ${cardSurface}`}
+        >
+          <div className="flex items-center justify-between">
+            <span className={`text-xs font-medium ${mutedText}`}>Tuition Collected</span>
+            <CreditCard className="h-4 w-4 text-teal-500" />
+          </div>
+          <div className={`mt-2.5 text-3xl font-bold tracking-tight font-mono ${headingText}`}>
+            {paidTuitionPercent}%
+          </div>
+          <p className={`mt-1.5 text-xs ${mutedText}`}>
+            {invoiceSummary.pendingCount > 0
+              ? `$${Math.round(invoiceSummary.pending).toLocaleString()} pending (${invoiceSummary.pendingCount})`
+              : "All invoices settled"}
+          </p>
+        </button>
+      </div>
+
+      {/* 3. Performance Overview (7 cols) + Important Updates / Action Required (5 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        {/* GPA Distribution Chart */}
+        <div className={`lg:col-span-7 rounded-2xl border p-6 backdrop-blur-xl flex flex-col justify-between ${cardSurface}`}>
+          <div>
+            <div className={`flex items-center justify-between gap-4 pb-4 border-b ${dividerClass}`}>
               <div>
                 <div className="flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4 text-blue-400" />
-                  <h2 className="text-lg font-semibold text-white tracking-tight">
-                    Academic Performance Matrix
-                  </h2>
+                  <TrendingUp className="h-4 w-4 text-blue-500" />
+                  <h2 className={`text-base font-semibold ${headingText}`}>Academic Performance Distribution</h2>
                 </div>
-                <p className="text-xs text-slate-400 font-light mt-1">
-                  Evaluation distribution curve compiled from active transcripts
+                <p className={`text-xs mt-0.5 ${mutedText}`}>
+                  GPA cohort breakdown across active scholar transcripts
                 </p>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-mono text-slate-400 bg-white/[0.03] border border-white/[0.06] px-3 py-1 rounded-full">
-                  {totalStudents} Enrolled
-                </span>
-              </div>
+              <button
+                type="button"
+                onClick={() => setActiveView("reports")}
+                className={`text-xs font-medium text-blue-500 hover:text-blue-400 flex items-center gap-1 cursor-pointer rounded px-2 py-1 ${FOCUS_RING}`}
+              >
+                <span>Analytics</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
             </div>
 
-            {/* Interactive Performance Distribution Chart */}
-            <div className="mt-6">
+            <div className="mt-5">
               <InteractiveBarChart
                 data={gpaBuckets.map((b) => ({
                   ...b,
@@ -484,232 +586,313 @@ export const DashboardView = () => {
                 formatValue={(v) => `${v} Scholars`}
               />
             </div>
+          </div>
 
-            <div className="mt-8 pt-6 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-4 text-xs text-slate-400 font-light">
-              <div className="flex items-center gap-6">
-                <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.6)]" />
-                  <span>Dean's List (3.8+)</span>
+          <div className={`mt-5 pt-4 border-t flex items-center justify-between text-xs ${dividerClass} ${mutedText}`}>
+            <span>Total evaluated cohort: {gpaBuckets.reduce((acc, b) => acc + b.count, 0)}</span>
+            {atRiskCount > 0 ? (
+              <span className={`font-medium ${isLight ? "text-rose-600" : "text-rose-400"}`}>
+                {atRiskCount} below threshold
+              </span>
+            ) : (
+              <span className={`font-medium ${isLight ? "text-emerald-600" : "text-emerald-400"}`}>
+                All cohorts on track
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Action Required / Pending Attention Panel */}
+        <div className={`lg:col-span-5 rounded-2xl border p-6 backdrop-blur-xl flex flex-col justify-between ${cardSurface}`}>
+          <div>
+            <div className={`flex items-center justify-between pb-4 border-b mb-4 ${dividerClass}`}>
+              <div className="flex items-center gap-2">
+                <AlertTriangle className={`h-4 w-4 ${atRiskCount > 0 || invoiceSummary.overdueCount > 0 ? "text-amber-500" : "text-emerald-500"}`} />
+                <h2 className={`text-base font-semibold ${headingText}`}>Action Required</h2>
+              </div>
+              <span
+                className={`text-[11px] font-mono px-2.5 py-0.5 rounded-full border ${
+                  atRiskCount > 0 || invoiceSummary.overdueCount > 0
+                    ? isLight
+                      ? "bg-amber-50 text-amber-700 border-amber-200"
+                      : "bg-amber-500/10 text-amber-300 border-amber-500/20"
+                    : isLight
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                    : "bg-emerald-500/10 text-emerald-300 border-emerald-500/20"
+                }`}
+              >
+                {atRiskCount > 0 || invoiceSummary.overdueCount > 0 ? "Needs Attention" : "All Clear"}
+              </span>
+            </div>
+
+            <div className="space-y-3">
+              {/* Alert 1: Attendance & Academic Risk */}
+              <div className={`p-4 rounded-xl border ${innerRowSurface}`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className={`text-xs font-semibold ${headingText}`}>
+                      {atRiskCount > 0
+                        ? `${atRiskCount} Scholar${atRiskCount === 1 ? "" : "s"} Flagged At-Risk`
+                        : "Attendance & GPA Healthy"}
+                    </div>
+                    <p className={`text-xs mt-1 ${mutedText}`}>
+                      {atRiskCount > 0
+                        ? "Attendance under 75% or GPA under 2.50 threshold."
+                        : "No scholars currently fall below compliance thresholds."}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveView("attendance")}
+                    className={`text-xs font-semibold text-blue-500 hover:text-blue-400 whitespace-nowrap cursor-pointer ${FOCUS_RING}`}
+                  >
+                    Review →
+                  </button>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.6)]" />
-                  <span>Honors (3.5+)</span>
-                </div>
+
+                {atRiskScholars.length > 0 && (
+                  <div className={`mt-3 pt-2.5 border-t space-y-1.5 ${dividerClass}`}>
+                    {atRiskScholars.map((s) => (
+                      <div key={s.id} className="flex items-center justify-between text-[11px]">
+                        <span className={`font-medium truncate ${headingText}`}>{s.name}</span>
+                        <span className={`font-mono ${isLight ? "text-rose-600" : "text-rose-400"}`}>
+                          {Math.round(s.attendance || 0)}% att • {Number(s.gpa || 0).toFixed(2)} GPA
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              {atRiskCount > 0 ? (
-                <div className="flex items-center gap-1.5 text-rose-400">
-                  <AlertTriangle className="h-3.5 w-3.5" />
-                  <span>{atRiskCount} scholars in academic review</span>
+              {/* Alert 2: Pending / Overdue Tuition Invoices */}
+              <div className={`p-4 rounded-xl border ${innerRowSurface}`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className={`text-xs font-semibold ${headingText}`}>
+                      {invoiceSummary.pendingCount > 0
+                        ? `${invoiceSummary.pendingCount} Unpaid Tuition Invoice${invoiceSummary.pendingCount === 1 ? "" : "s"}`
+                        : "All Tuition Invoices Cleared"}
+                    </div>
+                    <p className={`text-xs mt-1 ${mutedText}`}>
+                      {invoiceSummary.pendingCount > 0
+                        ? `$${Math.round(invoiceSummary.pending).toLocaleString()} outstanding${
+                            invoiceSummary.overdueCount > 0 ? ` (${invoiceSummary.overdueCount} overdue)` : ""
+                          }.`
+                        : `$${Math.round(invoiceSummary.collected).toLocaleString()} collected cleanly.`}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveView("finance")}
+                    className={`text-xs font-semibold text-blue-500 hover:text-blue-400 whitespace-nowrap cursor-pointer ${FOCUS_RING}`}
+                  >
+                    Finance →
+                  </button>
                 </div>
-              ) : (
-                <div className="flex items-center gap-1.5 text-emerald-400">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>All scholars meet baseline standards</span>
-                </div>
-              )}
+              </div>
             </div>
           </div>
 
-          {/* Right (5 Cols): Dean's Honor Scholars */}
-          <div className="lg:col-span-5 xl:col-span-4 rounded-3xl bg-black/25 border border-white/[0.06] p-6 sm:p-8 backdrop-blur-xl flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between pb-4 border-b border-white/[0.06] mb-5">
-                <div className="flex items-center gap-2">
-                  <Award className="h-4 w-4 text-amber-400" />
-                  <h3 className="text-base font-semibold text-white tracking-tight">
-                    Dean's Honor Roll
-                  </h3>
-                </div>
-                <span className="text-[10px] text-amber-300 font-mono uppercase bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/20">
-                  Top Scholars
-                </span>
+          <div className={`mt-5 pt-4 border-t flex items-center justify-between text-xs ${dividerClass} ${mutedText}`}>
+            <span className="flex items-center gap-1.5">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+              Live database telemetry
+            </span>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setActiveView("settings")}
+                className={`font-medium hover:underline cursor-pointer ${FOCUS_RING}`}
+              >
+                System Settings
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Recent Activity (6 cols) + Campus Notices (6 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left: Recent System Activity (Admin Audit Logs) or Top Honor Scholars (Faculty) */}
+        <div className={`lg:col-span-6 rounded-2xl border p-6 backdrop-blur-xl ${cardSurface}`}>
+          <div className={`flex items-center justify-between pb-4 border-b mb-4 ${dividerClass}`}>
+            <div className="flex items-center gap-2">
+              {isAdmin ? (
+                <Activity className="h-4 w-4 text-blue-500" />
+              ) : (
+                <Award className="h-4 w-4 text-amber-500" />
+              )}
+              <h2 className={`text-base font-semibold ${headingText}`}>
+                {isAdmin ? "Recent Admin Activity" : "Top Academic Standing"}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveView(isAdmin ? "settings" : "gradebook")}
+              className={`text-xs font-medium text-blue-500 hover:text-blue-400 flex items-center gap-1 cursor-pointer rounded px-1.5 py-0.5 ${FOCUS_RING}`}
+            >
+              <span>{isAdmin ? "Full Audit Log" : "Gradebook"}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          {isAdmin ? (
+            logsLoading ? (
+              <div className={`py-8 text-center text-xs ${mutedText}`}>Loading recent activity...</div>
+            ) : recentLogs.length === 0 ? (
+              <div className={`py-8 text-center text-xs ${mutedText}`}>
+                No recent audit events recorded yet.
               </div>
-
-              <p className="text-xs text-slate-400 font-light mb-5">
-                Institutional leadership recognizing supreme academic mastery.
-              </p>
-
-              <div className="space-y-3">
-                {honorStudents.map((honorScholar) => (
+            ) : (
+              <div className="space-y-2.5">
+                {recentLogs.map((log) => (
+                  <div
+                    key={log.id}
+                    className={`p-3 rounded-xl border flex items-center justify-between gap-3 ${innerRowSurface}`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[11px] font-semibold text-blue-500">
+                          {log.action}
+                        </span>
+                        {log.entity_type && (
+                          <span className={`text-[11px] font-mono truncate ${mutedText}`}>
+                            • {log.entity_type} {log.entity_id ? `(${log.entity_id})` : ""}
+                          </span>
+                        )}
+                      </div>
+                      <div className={`text-[11px] truncate mt-0.5 ${mutedText}`}>
+                        {log.user_email || "System"} {log.details ? `— ${log.details}` : ""}
+                      </div>
+                    </div>
+                    <span className={`text-[10px] font-mono whitespace-nowrap flex-shrink-0 ${mutedText}`}>
+                      {log.created_at ? new Date(log.created_at).toLocaleDateString() : "Recent"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )
+          ) : (
+            <div className="space-y-2.5">
+              {honorStudents.length === 0 ? (
+                <div className={`py-8 text-center text-xs ${mutedText}`}>No scholar transcripts available yet.</div>
+              ) : (
+                honorStudents.map((honorScholar) => (
                   <div
                     key={honorScholar.id}
-                    className="flex items-center justify-between p-3 rounded-2xl bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.04] transition group/honor"
+                    className={`p-3 rounded-xl border flex items-center justify-between gap-3 ${innerRowSurface}`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <img
                         src={honorScholar.avatar}
                         alt={honorScholar.name}
-                        className="h-9 w-9 rounded-full object-cover border border-white/10 group-hover/honor:border-amber-400/40 transition"
+                        className={`h-8 w-8 rounded-full object-cover border ${isLight ? "border-slate-200" : "border-white/10"}`}
                       />
-                      <div className="flex flex-col truncate">
-                        <span className="text-xs font-medium text-white truncate group-hover/honor:text-amber-200 transition">
-                          {honorScholar.name}
-                        </span>
-                        <span className="text-[10px] text-slate-500 font-mono truncate">
-                          {honorScholar.department} • Year {honorScholar.year}
-                        </span>
+                      <div className="min-w-0">
+                        <div className={`text-xs font-semibold truncate ${headingText}`}>{honorScholar.name}</div>
+                        <div className={`text-[11px] font-mono truncate ${mutedText}`}>{honorScholar.department}</div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <span className="text-xs font-mono font-bold text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20">
-                        {honorScholar.gpa}
-                      </span>
-                    </div>
+                    <span
+                      className={`text-xs font-mono font-bold px-2 py-0.5 rounded-md border ${
+                        isLight
+                          ? "bg-amber-50 text-amber-700 border-amber-200"
+                          : "bg-amber-500/10 text-amber-300 border-amber-500/20"
+                      }`}
+                    >
+                      {Number(honorScholar.gpa || 0).toFixed(2)}
+                    </span>
                   </div>
-                ))}
-              </div>
+                ))
+              )}
             </div>
-
-            <div className="mt-8 pt-5 border-t border-white/[0.06]">
-              <button
-                onClick={() => setActiveView("students")}
-                className={`w-full py-2.5 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-slate-200 hover:text-white transition flex items-center justify-center gap-2 cursor-pointer ${FOCUS_RING}`}
-              >
-                <span>Explore Student Directory</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
+          )}
         </div>
-      )}
 
-      {/* 4. Campus Notices & Dispatches — Editorial Ledger */}
-      <div className="rounded-3xl bg-black/25 border border-white/[0.06] p-6 sm:p-9 backdrop-blur-xl">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-white/[0.06] mb-6">
-          <div className="flex items-center gap-3">
-            <span className="h-2 w-2 rounded-full bg-blue-400 animate-pulse shadow-[0_0_8px_rgba(59,130,246,0.8)]" />
-            <div>
-              <h3 className="text-lg font-semibold text-white tracking-tight">
-                Official Campus Bulletins & Dispatches
-              </h3>
-              <p className="text-xs text-slate-400 font-light mt-0.5">
-                Real-time institutional notices disseminated to scholars and faculty
-              </p>
+        {/* Right: Recent Campus Notices */}
+        <div className={`lg:col-span-6 rounded-2xl border p-6 backdrop-blur-xl ${cardSurface}`}>
+          <div className={`flex items-center justify-between pb-4 border-b mb-4 ${dividerClass}`}>
+            <div className="flex items-center gap-2">
+              <Bell className="h-4 w-4 text-blue-500" />
+              <h2 className={`text-base font-semibold ${headingText}`}>Recent Campus Notices</h2>
             </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-slate-500 font-mono">{notices.length} Published</span>
             {(isAdmin || isTeacher) && (
               <button
+                type="button"
                 onClick={() => openStudentModal("add_notice")}
-                className={`px-4 py-1.5 rounded-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium tracking-wide transition flex items-center gap-1.5 cursor-pointer shadow-[0_0_15px_rgba(37,99,235,0.3)] ${FOCUS_RING}`}
+                className={`text-xs font-semibold text-blue-500 hover:text-blue-400 flex items-center gap-1 cursor-pointer rounded px-1.5 py-0.5 ${FOCUS_RING}`}
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>Publish Notice</span>
+                <span>New Notice</span>
               </button>
             )}
           </div>
-        </div>
 
-        {notices.length === 0 ? (
-          <div className="py-12 text-center text-slate-400">
-            <Bell className="h-8 w-8 text-slate-600 mx-auto mb-2" />
-            <p className="text-sm text-slate-300">No active notices logged</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {notices.map((notice) => (
-              <div
-                key={notice.id}
-                className="p-5 rounded-2xl bg-white/[0.02] hover:bg-white/[0.04] border border-white/[0.05] hover:border-white/[0.12] transition-all duration-200 flex flex-col justify-between group/notice"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span
-                      className={`text-[10px] font-mono uppercase px-2.5 py-0.5 rounded-full border ${
-                        notice.priority === "Urgent"
-                          ? "bg-rose-500/10 text-rose-300 border-rose-500/20"
-                          : notice.priority === "High"
-                          ? "bg-amber-500/10 text-amber-300 border-amber-500/20"
-                          : "bg-blue-500/10 text-blue-300 border-blue-500/20"
-                      }`}
-                    >
-                      {notice.priority || "NORMAL"} • {notice.category || "ACADEMIC"}
-                    </span>
-                    {isAdmin && (
-                      <button
-                        onClick={() => {
-                          requestConfirm({
-                            title: "Delete Campus Notice",
-                            badge: notice.category || "ACADEMIC",
-                            message: `Delete notice "${notice.title}"?`,
-                            detail: "This dispatch will be removed from all portal dashboards.",
-                            confirmLabel: "Delete Notice",
-                            tone: "danger",
-                            onConfirm: () => deleteNotice(notice.id)
-                          });
-                        }}
-                        className={`text-slate-600 hover:text-rose-400 hover:bg-rose-500/10 rounded-full transition cursor-pointer p-1.5 ${FOCUS_RING}`}
-                        title="Delete Notice"
-                        aria-label={`Delete notice ${notice.title}`}
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
-                    )}
-                  </div>
-                  <h4 className="text-sm font-semibold text-white group-hover/notice:text-blue-300 transition">
-                    {notice.title}
-                  </h4>
-                  <p className="text-xs text-slate-400 font-light leading-relaxed line-clamp-3">
-                    {notice.content}
-                  </p>
-                </div>
-
-                <div className="mt-5 pt-3 border-t border-white/[0.04] flex items-center justify-between text-[11px] text-slate-500 font-mono">
-                  <span>{notice.date || "Today"}</span>
-                  <span className="text-blue-400">Authenticated ✓</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* 5. Featured Syllabi Preview */}
-      <div className="rounded-3xl bg-black/25 border border-white/[0.06] p-6 sm:p-9 backdrop-blur-xl">
-        <div className="flex items-center justify-between pb-6 border-b border-white/[0.06] mb-6">
-          <div className="flex items-center gap-2.5">
-            <BookOpen className="h-4 w-4 text-blue-400" />
-            <h3 className="text-lg font-semibold text-white tracking-tight">
-              Featured Academic Syllabi
-            </h3>
-          </div>
-          <button
-            onClick={() => setActiveView("courses")}
-            className={`text-xs text-blue-400 hover:text-blue-300 font-medium flex items-center gap-1 px-2 py-1 rounded-lg transition cursor-pointer ${FOCUS_RING}`}
-          >
-            <span>Explore All ({courses.length}) Courses</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {courses.slice(0, 3).map((c) => (
-            <div
-              key={c.id || c.code}
-              className="p-5 rounded-2xl bg-white/[0.02] hover:bg-white/[0.04] border border-white/[0.05] hover:border-white/[0.12] transition duration-200 flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-mono font-bold text-blue-400">{c.code}</span>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/[0.04] text-slate-400">
-                    {c.credits} Credits
-                  </span>
-                </div>
-                <h4 className="text-sm font-semibold text-white line-clamp-1">{c.title}</h4>
-                <p className="text-xs text-slate-400 font-light mt-1">{c.instructor || "Faculty Assigned"}</p>
-              </div>
-
-              <div className="mt-5 pt-3 border-t border-white/[0.04] flex items-center justify-between text-xs">
-                <span className="text-slate-500 font-mono text-[11px]">{c.schedule}</span>
-                <span className="text-blue-300 font-mono text-xs">
-                  {c.enrolled || 0}/{c.capacity || 40} Registered
-                </span>
-              </div>
+          {latestNotices.length === 0 ? (
+            <div className={`py-8 text-center text-xs ${mutedText}`}>
+              No active campus notices published.
             </div>
-          ))}
+          ) : (
+            <div className="space-y-2.5">
+              {latestNotices.map((notice) => (
+                <div
+                  key={notice.id}
+                  className={`p-3.5 rounded-xl border transition flex items-start justify-between gap-3 ${innerRowSurface}`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span
+                        className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full border ${
+                          notice.priority === "Urgent"
+                            ? isLight
+                              ? "bg-rose-50 text-rose-700 border-rose-200"
+                              : "bg-rose-500/10 text-rose-300 border-rose-500/20"
+                            : notice.priority === "High"
+                            ? isLight
+                              ? "bg-amber-50 text-amber-700 border-amber-200"
+                              : "bg-amber-500/10 text-amber-300 border-amber-500/20"
+                            : isLight
+                            ? "bg-blue-50 text-blue-700 border-blue-200"
+                            : "bg-blue-500/10 text-blue-300 border-blue-500/20"
+                        }`}
+                      >
+                        {notice.priority || "Normal"}
+                      </span>
+                      <span className={`text-[11px] font-mono ${mutedText}`}>{notice.date || "Today"}</span>
+                    </div>
+                    <h4 className={`text-xs font-semibold truncate ${headingText}`}>{notice.title}</h4>
+                    <p className={`text-xs mt-0.5 line-clamp-1 ${mutedText}`}>{notice.content}</p>
+                  </div>
+
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        requestConfirm({
+                          title: "Delete Campus Notice",
+                          badge: notice.category || "ACADEMIC",
+                          message: `Delete notice "${notice.title}"?`,
+                          detail: "This dispatch will be removed from all portal dashboards.",
+                          confirmLabel: "Delete Notice",
+                          tone: "danger",
+                          onConfirm: () => deleteNotice(notice.id)
+                        });
+                      }}
+                      className={`p-1.5 rounded-lg transition cursor-pointer flex-shrink-0 ${FOCUS_RING} ${
+                        isLight
+                          ? "text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                          : "text-slate-500 hover:text-rose-400 hover:bg-rose-500/10"
+                      }`}
+                      title="Delete Notice"
+                      aria-label={`Delete notice ${notice.title}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

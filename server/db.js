@@ -231,7 +231,7 @@ export function initDB() {
 
     if (!adminCheck) {
       const adminId = 'USR-ADMIN-' + Math.random().toString(36).substring(2, 8).toUpperCase();
-      const adminName = process.env.INITIAL_ADMIN_NAME || 'Dean Sterling';
+      const adminName = process.env.INITIAL_ADMIN_NAME || 'Admin1';
       const hashedPassword = bcrypt.hashSync(initialAdminPassword, 10);
       const avatar = generateInitialsAvatar(adminName, 'admin');
 

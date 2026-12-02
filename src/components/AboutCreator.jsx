@@ -4,7 +4,6 @@ import {
   Sparkles,
   ArrowLeft,
   ArrowRight,
-  GraduationCap,
   Crown,
   Code2,
   Server,
@@ -14,6 +13,7 @@ import {
 import { useStudentSystem } from "@/context/StudentContext";
 import { FOCUS_RING } from "@/components/ui/modalTokens";
 import { getSafeAvatar, generateInitialsAvatar } from "@/lib/avatar";
+import SpotlightCard from "@/components/SpotlightCard";
 
 const CREATORS = [
   {
@@ -143,25 +143,28 @@ export const AboutCreator = () => {
           className={`flex items-center gap-3 cursor-pointer hover:opacity-90 transition text-left rounded-xl ${FOCUS_RING}`}
         >
           <div
-            className={`relative flex h-9 w-9 items-center justify-center rounded-xl border backdrop-blur-md transition-colors ${
+            className={`relative flex h-9 w-9 items-center justify-center rounded-xl border transition-colors ${
               isLight
-                ? "border-slate-900/15 bg-white/85 shadow-sm"
-                : "border-white/20 bg-black/70 shadow-lg"
+                ? "border-slate-900/10 bg-slate-900 text-white shadow-sm"
+                : "border-white/15 bg-white text-slate-950 shadow-md"
             }`}
           >
-            <GraduationCap className={`h-4.5 w-4.5 ${isLight ? "text-blue-600" : "text-white"}`} />
+            <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 3L4 20h3.2l1.6-3.6h6.4L16.8 20H20L12 3z" />
+              <path d="M9.8 13.4L12 8.2l2.2 5.2" />
+            </svg>
           </div>
-          <div className="flex flex-col">
+          <div className="flex flex-col leading-none">
             <span
-              className={`font-extrabold text-sm sm:text-base tracking-wide uppercase flex items-center gap-1.5 ${
+              className={`text-base sm:text-[17px] tracking-tight ${
                 isLight ? "text-slate-900" : "text-white"
               }`}
             >
-              AuraAcademy
-              <Sparkles className={`h-3.5 w-3.5 inline ${isLight ? "text-amber-500" : "text-yellow-400"}`} />
+              <span className="font-bold">Aura</span>
+              <span className="font-normal opacity-80">Academy</span>
             </span>
-            <span className={`text-[10px] font-mono tracking-wider ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-              CAMPUS INTELLIGENCE
+            <span className={`mt-1 text-[10px] font-medium tracking-[0.14em] uppercase ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+              Academic Portal
             </span>
           </div>
         </button>
@@ -265,18 +268,47 @@ export const AboutCreator = () => {
           transition={{ duration: 0.6, delay: 0.15 }}
           className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-5xl"
         >
-          {CREATORS.map((member) => {
+          {CREATORS.map((member, index) => {
             const RoleIcon = member.icon;
             const avatarSrc = getSafeAvatar(member.photo, member.name, member.avatarRole);
+            const spotlightColor =
+              index === 0
+                ? isLight
+                  ? "rgba(217, 119, 6, 0.28)"
+                  : "rgba(251, 191, 36, 0.24)"
+                : isLight
+                ? "rgba(37, 99, 235, 0.28)"
+                : "rgba(56, 189, 248, 0.28)";
             return (
-              <div
+              <SpotlightCard
                 key={member.name}
-                className={`group flex flex-col items-center text-center p-7 sm:p-8 rounded-3xl border backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 ${
+                theme={isLight ? "light" : "dark"}
+                spotlightColor={spotlightColor}
+                intensity={isLight ? 0.34 : 0.22}
+                spotlightSize={260}
+                softness={0.82}
+                borderGlow={0.55}
+                proximity={90}
+                smoothing={0.35}
+                style={{
+                  "--spotlight-card-surface": isLight
+                    ? "rgba(255, 255, 255, 0.8)"
+                    : "rgba(4, 10, 23, 0.85)",
+                  "--spotlight-card-border": isLight
+                    ? "rgba(15, 23, 42, 0.08)"
+                    : "rgba(255, 255, 255, 0.14)",
+                }}
+                className={`group flex flex-col items-center text-center p-7 sm:p-8 rounded-3xl backdrop-blur-xl transition-all duration-300 hover:-translate-y-1 ${
                   isLight
-                    ? "bg-white/80 hover:bg-white/95 border-slate-900/[0.08] hover:border-blue-500/40 shadow-[0_12px_32px_-10px_rgba(15,23,42,0.1)] hover:shadow-[0_18px_40px_rgba(37,99,235,0.14)]"
-                    : "bg-[#040a17]/85 hover:bg-[#07111F]/95 border-white/15 hover:border-electric-blue/40 shadow-xl hover:shadow-[0_18px_40px_rgba(0,153,255,0.16)]"
+                    ? "bg-white/80 hover:bg-white/95 hover:shadow-[0_18px_40px_rgba(37,99,235,0.14)]"
+                    : "bg-[#040a17]/85 hover:bg-[#07111F]/95 hover:shadow-[0_18px_40px_rgba(0,153,255,0.16)]"
                 }`}
               >
+                {/* Subtle cyan/blue + gold hairline accent */}
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute top-0 left-10 right-10 h-px bg-gradient-to-r from-sky-400/0 via-amber-400/35 to-blue-500/0 opacity-60 group-hover:opacity-100 transition-opacity duration-300`}
+                />
                 {/* Circular Profile Avatar with Gradient Ring & Role Emblem */}
                 <div className="relative mb-5">
                   <div
@@ -335,7 +367,7 @@ export const AboutCreator = () => {
                 >
                   {member.summary}
                 </p>
-              </div>
+              </SpotlightCard>
             );
           })}
         </motion.div>

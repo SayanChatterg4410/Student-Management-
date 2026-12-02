@@ -1,12 +1,19 @@
 import React, { useEffect } from "react";
 import { TextFlippingBoard } from "@/components/ui/text-flipping-board";
+import { playSound, preloadSound } from "@/components/sounds/react-bits-sound";
+import reveal from "@/components/sounds/reveal";
 import { motion, AnimatePresence } from "framer-motion";
 
 const PORTAL_MESSAGE = "AURA ACADEMY\nSTUDENT PORTAL";
 
 export const LandingIntro = ({ onEnter, isVisible, isLight = false }) => {
   useEffect(() => {
-    if (!isVisible) return;
+    if (!isVisible) return undefined;
+
+    if (typeof window !== "undefined" && (window.AudioContext || window.webkitAudioContext)) {
+      preloadSound(reveal);
+      playSound(reveal, { volume: 4 }).catch(() => void 0);
+    }
 
     // Total display duration: ~3.5 seconds
     // (Cascade finishes in ~1.2s, message holds pristine for ~2.3s, then smoothly flies out upwards)

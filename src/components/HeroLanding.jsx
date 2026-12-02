@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Sparkles, ArrowRight, GraduationCap, Sun, Moon } from "lucide-react";
+import { ArrowRight, Sun, Moon } from "lucide-react";
 import { useStudentSystem } from "@/context/StudentContext";
 import { CanvasText } from "@/components/ui/canvas-text";
 import { FOCUS_RING } from "@/components/ui/modalTokens";
@@ -89,25 +89,28 @@ export const HeroLanding = ({ onEnterPortal, onExploreStudents }) => {
         {/* Brand Logo Header */}
         <div className="flex items-center gap-3">
           <div
-            className={`relative flex h-9 w-9 items-center justify-center rounded-xl border backdrop-blur-md transition-colors ${
+            className={`relative flex h-9 w-9 items-center justify-center rounded-xl border transition-colors ${
               isLight
-                ? "border-slate-900/15 bg-white/80 shadow-md"
-                : "border-white/20 bg-black/70 shadow-lg"
+                ? "border-slate-900/10 bg-slate-900 text-white shadow-sm"
+                : "border-white/15 bg-white text-slate-950 shadow-md"
             }`}
           >
-            <GraduationCap className={`h-4.5 w-4.5 ${isLight ? "text-blue-600" : "text-white"}`} />
+            <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 3L4 20h3.2l1.6-3.6h6.4L16.8 20H20L12 3z" />
+              <path d="M9.8 13.4L12 8.2l2.2 5.2" />
+            </svg>
           </div>
-          <div className="flex flex-col">
+          <div className="flex flex-col leading-none">
             <span
-              className={`font-extrabold text-sm sm:text-base tracking-wide uppercase flex items-center gap-1.5 ${
+              className={`text-base sm:text-[17px] tracking-tight ${
                 isLight ? "text-slate-900" : "text-white"
               }`}
             >
-              AuraAcademy
-              <Sparkles className={`h-3.5 w-3.5 inline ${isLight ? "text-amber-500" : "text-yellow-400"}`} />
+              <span className="font-bold">Aura</span>
+              <span className="font-normal opacity-80">Academy</span>
             </span>
-            <span className={`text-[10px] font-mono tracking-wider ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-              CAMPUS INTELLIGENCE
+            <span className={`mt-1 text-[10px] font-medium tracking-[0.14em] uppercase ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+              Academic Portal
             </span>
           </div>
         </div>
